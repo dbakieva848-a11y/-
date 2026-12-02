@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D редакторы құралдары — LearningApps үлгісіндегі сәйкестендіру (7-сынып)</title>
+    <!-- Tailwind CSS кітапханасы -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js дыбыстық әсерлер үшін -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Қазақ әліпбиін толық қолдайтын шрифттер -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* LearningApps стиліндегі таза ашық тақта фоны */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #eef4fb;
+            background-image:
+                radial-gradient(rgba(59, 130, 246, 0.14) 1.25px, transparent 1.25px),
+                linear-gradient(135deg, #f0f7ff 0%, #e8effa 100%);
+            background-size: 22px 22px, 100% 100%;
+            color: #0f172a;
+            overflow-x: hidden;
+        }
+
+        h1, .font-display {
+            font-family: 'Montserrat', 'Inter', sans-serif;
+        }
+
+        /* Карточкалардың жалпы мінез-құлқы (сүйреу және басу үшін) */
+        .la-card {
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow 0.18s ease,
+                        border-color 0.18s ease,
+                        background-color 0.18s ease,
+                        opacity 0.18s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none; /* Сенсорлы тақтада және телефонда тегіс сүйреу үшін */
+        }
+
+        .la-card:not(.is-matched):hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px -6px rgba(37, 99, 235, 0.22);
+        }
+
+        /* Таңдалған карточка */
+        .is-selected {
+            border-color: #2563eb !important;
+            background-color: #eff6ff !important;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.28), 0 8px 20px -6px rgba(37, 99, 235, 0.32) !important;
+            transform: scale(1.02) !important;
+        }
+
+        /* Сүйреп үстіне апарғандағы магнитті бөлектеу */
+        .drop-target-active {
+            border-color: #0284c7 !important;
+            background-color: #e0f2fe !important;
+            box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.45), 0 10px 22px -6px rgba(2, 132, 199, 0.35) !important;
+            transform: scale(1.03) !important;
+        }
+
+        /* Сүйреліп жатқан түпнұсқа карточка */
+        .is-dragging-source {
+            opacity: 0.35 !important;
+            transform: scale(0.97) !important;
+        }
+
+        /* Дұрыс сәйкестендірілген карточка (LearningApps жасыл жиегі) */
+        .is-matched {
+            border-color: #10b981 !important;
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            box-shadow: 0 4px 12px -4px rgba(16, 185, 129, 0.25) !important;
+        }
+
+        /* Қате таңдалғандағы діріл анимациясы */
+        @keyframes shakeWrong {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(5px); }
+        }
+
+        .is-wrong {
+            animation: shakeWrong 0.42s ease-in-out both;
+            border-color: #ef4444 !important;
+            background-color: #fef2f2 !important;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3) !important;
+        }
+
+        /* Дұрыс қосылғандағы серпілу анимациясы */
+        @keyframes popSnap {
+            0% { transform: scale(0.94); }
+            55% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+
+        .pop-snap {
+            animation: popSnap 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Сүйреу кезіндегі қалқымалы карточка (Ghost) */
+        .drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%) rotate(-1.5deg) scale(1.04);
+            box-shadow: 0 20px 35px -8px rgba(15, 23, 42, 0.32), 0 0 0 2px #2563eb;
+            opacity: 0.96;
+        }
+
+        /* Кері байланыс хабарламасының анимациясы */
+        @keyframes toastPop {
+            0% { opacity: 0; transform: scale(0.95); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .feedback-pop {
+            animation: toastPop 0.22s ease-out forwards;
+        }
+
+        /* Жеңіс терезесі анимациясы */
+        @keyframes modalZoom {
+            0% { opacity: 0; transform: scale(0.9); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .modal-zoom {
+            animation: modalZoom 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Конфетти кенебі */
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        /* Жіңішке скроллбар (тек өте кішкентай экрандарда қажет болса) */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.5);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen sm:h-screen sm:overflow-hidden flex flex-col">
+
+    <!-- Конфетти кенебі -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- Жоғарғы ықшам басқару панелі (LearningApps стилі) -->
+    <header class="shrink-0 bg-white/90 backdrop-blur-md border-b border-slate-200/90 shadow-sm px-3 sm:px-5 py-2">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Сол жақ: Тақырып -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <h1 class="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 truncate">
+                            3D редакторының 10 құралы
+                        </h1>
+                        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                            7-сынып • 7.1.1.1
+                        </span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-slate-500 truncate">
+                        Белгіше мен атауды сүйреп қос немесе кезекпен басып сәйкестендір
+                    </p>
+                </div>
+            </div>
+
+            <!-- Оң жақ: Прогресс және батырмалар -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- Прогресс -->
+                <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span class="text-xs sm:text-sm font-bold text-slate-700">
+                        <span id="matchedCounter" class="text-emerald-600 font-extrabold">0</span> / 10
+                    </span>
+                    <div class="hidden sm:block w-16 h-2 bg-slate-200 rounded-full overflow-hidden">
+                        <div id="progressBar" class="h-full w-0 bg-gradient-to-r from-blue-500 to-emerald-500 rounded-full transition-all duration-300"></div>
+                    </div>
+                </div>
+
+                <!-- Көмек (қызметін көрсету) -->
+                <button id="hintToggleBtn" type="button" title="Құралдардың қысқаша қызметін көрсету"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
+                    </svg>
+                    <span id="hintToggleLabel" class="hidden sm:inline">Көмек</span>
+                </button>
+
+                <!-- Дыбыс -->
+                <button id="soundToggleBtn" type="button" aria-label="Дыбысты қосу немесе өшіру" title="Дыбыс"
+                    class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 transition cursor-pointer">
+                    <svg id="soundOnIcon" class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                    </svg>
+                    <svg id="soundOffIcon" class="w-4 h-4 text-slate-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                    </svg>
+                </button>
+
+                <!-- Қайта араластыру -->
+                <button id="restartBtn" type="button"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                    </svg>
+                    <span class="hidden sm:inline">Араластыру</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Тұрақты лезде тексеру жолағы ("Дұрыс, жарайсың!" / "Тырысып көр!") -->
+    <div class="shrink-0 px-3 sm:px-5 pt-2">
+        <div id="statusBar" role="status" aria-live="polite"
+            class="max-w-7xl mx-auto rounded-2xl border-2 px-3.5 py-2 flex items-center justify-between gap-3 transition-all duration-200 bg-white/85 border-slate-200 text-slate-700 shadow-sm">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span id="statusIcon" class="w-7 h-7 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672L13.684 16.6m0 0l-2.51 2.225.569-9.47 5.227 7.917-3.286-.672z" />
+                    </svg>
+                </span>
+                <p id="statusMainText" class="text-xs sm:text-sm md:text-base font-extrabold truncate">
+                    Сәйкес жұпты тап! Құрал белгішесі мен оның атауын біріктір.
+                </p>
+            </div>
+            <span id="statusSubText" class="hidden md:inline-block text-xs font-medium opacity-80 shrink-0">
+                Сүйреуге де, басуға да болады
+            </span>
+        </div>
+    </div>
+
+    <!-- НЕГІЗГІ БІР БЕТТІК ТАҚТА (Сол жақ: 10 белгіше | Оң жақ: 10 атау) -->
+    <main class="flex-1 min-h-0 w-full max-w-7xl mx-auto px-3 sm:px-5 py-2.5">
+        <div class="h-full grid grid-cols-12 gap-2.5 sm:gap-4 min-h-0">
+
+            <!-- СОЛ БӨЛІК: 10 құрал белгішесі (2 баған × 5 қатар — барлығы 1 экранда!) -->
+            <section class="col-span-7 sm:col-span-7 md:col-span-8 flex flex-col min-h-0 bg-white/75 backdrop-blur-sm border border-slate-200/90 rounded-2xl p-2 sm:p-3 shadow-sm"
+                     aria-label="Құрал белгішелері">
+                <div class="shrink-0 flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200/80">
+                    <h2 class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-blue-700 flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-sm"></span>
+                        1. Құрал белгішелері (10)
+                    </h2>
+                    <span class="hidden sm:inline text-[11px] font-semibold text-slate-400">
+                        Оң жақтан атауын сүйреп әкел немесе бас
+                    </span>
+                </div>
+
+                <!-- 2 баған × 5 қатар торы: барлық 10 белгіше экранға тең бөлініп сыяды -->
+                <div id="toolsGrid" class="flex-1 min-h-0 grid grid-cols-2 grid-rows-5 gap-1.5 sm:gap-2.5">
+                    <!-- JavaScript арқылы 10 құрал карточкасы салынады -->
+                </div>
+            </section>
+
+            <!-- ОҢ БӨЛІК: 10 құрал атауы (1 баған × 10 қатар — барлығы 1 экранда!) -->
+            <aside class="col-span-5 sm:col-span-5 md:col-span-4 flex flex-col min-h-0 bg-white/75 backdrop-blur-sm border border-slate-200/90 rounded-2xl p-2 sm:p-3 shadow-sm"
+                   aria-label="Құрал атаулары">
+                <div class="shrink-0 flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200/80">
+                    <h2 class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 shadow-sm"></span>
+                        2. Атаулары
+                    </h2>
+                    <span id="remainingBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Қалды: 10
+                    </span>
+                </div>
+
+                <!-- 10 атау 1 бағанда тең бөлініп, 1 экранға толық сыяды -->
+                <div id="namesList" class="flex-1 min-h-0 grid grid-cols-1 grid-rows-10 gap-1 sm:gap-1.5">
+                    <!-- JavaScript арқылы 10 атау карточкасы салынады -->
+                </div>
+            </aside>
+
+        </div>
+    </main>
+
+    <!-- Барлық 10 жұпты дұрыс тапқанда шығатын құттықтау терезесі -->
+    <div id="victoryModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div class="w-full max-w-md bg-white border-2 border-emerald-400 rounded-3xl p-6 sm:p-7 text-center shadow-2xl modal-zoom">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30 mb-4">
+                <svg class="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-black text-slate-900 mb-2">
+                Дұрыс, жарайсың! 🎉
+            </h2>
+            <p class="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
+                Сен 3D редакторының барлық <strong class="text-emerald-600">10 құралын</strong> атауларымен дұрыс сәйкестендірдің!
+            </p>
+            <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+                <button id="playAgainModalBtn" type="button"
+                    class="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-500/25 transition cursor-pointer">
+                    Қайта ойнау
+                </button>
+                <button id="closeVictoryModalBtn" type="button"
+                    class="px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition cursor-pointer">
+                    Тақтаны көру
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 7-сынып информатика: «Нысандардың 3D модельдері» (7.1.1.1)
+         * 3D редакторының 10 негізгі құралы (белгіше, атау, қысқаша қызметі).
+         */
+        const TOOLS_DATA = [
+            {
+                id: 'select',
+                name: 'Таңдау (Select)',
+                hint: 'Нысандарды белгілейді',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <path d="M21 13L47 34L35 36L41 49L35 52L29 39L21 46V13Z" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+                    </svg>`
+            },
+            {
+                id: 'line',
+                name: 'Сызық / Қарындаш (Line)',
+                hint: 'Түзу сызық, контур сызады',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <line x1="14" y1="50" x2="50" y2="50" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="4 4"/>
+                        <path d="M40 13L51 24L27 48L15 49L16 37L40 13Z" fill="#fbbf24" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>
+                        <path d="M36 17L47 28" stroke="#b45309" stroke-width="2.6"/>
+                        <path d="M16 37L27 48" stroke="#78350f" stroke-width="2.2"/>
+                    </svg>`
+            },
+            {
+                id: 'rectangle',
+                name: 'Тіктөртбұрыш (Rectangle)',
+                hint: 'Жазық төртбұрыш салады',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <rect x="14" y="18" width="36" height="28" rx="2.5" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="3.2"/>
+                        <line x1="15" y1="45" x2="49" y2="19" stroke="#7dd3fc" stroke-width="2" stroke-dasharray="3 3"/>
+                        <circle cx="14" cy="46" r="4" fill="#fbbf24"/>
+                        <circle cx="50" cy="18" r="4" fill="#fbbf24"/>
+                    </svg>`
+            },
+            {
+                id: 'circle',
+                name: 'Шеңбер (Circle)',
+                hint: 'Дөңгелек фигура сызады',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <circle cx="32" cy="32" r="19" fill="#818cf8" fill-opacity="0.28" stroke="#818cf8" stroke-width="3.2"/>
+                        <line x1="32" y1="32" x2="48" y2="23" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="32" cy="32" r="3.8" fill="#fbbf24"/>
+                        <circle cx="48" cy="23" r="3.2" fill="#34d399"/>
+                    </svg>`
+            },
+            {
+                id: 'pushpull',
+                name: 'Тарту / Итеру (Push/Pull)',
+                hint: '2D пішінге 3D көлем береді',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <polygon points="15,35 32,27 49,35 32,43" fill="#fbbf24" stroke="#fde68a" stroke-width="2" stroke-linejoin="round"/>
+                        <polygon points="15,35 32,43 32,54 15,46" fill="#d97706" stroke="#fde68a" stroke-width="2" stroke-linejoin="round"/>
+                        <polygon points="49,35 32,43 32,54 49,46" fill="#b45309" stroke="#fde68a" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M32 33V12" stroke="#f43f5e" stroke-width="4.5" stroke-linecap="round"/>
+                        <path d="M23 20L32 11L41 20" stroke="#f43f5e" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>`
+            },
+            {
+                id: 'followme',
+                name: 'Бағыттау (Follow Me)',
+                hint: 'Айналу денесін құрады',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <ellipse cx="32" cy="41" rx="19" ry="8.5" stroke="#f43f5e" stroke-width="2.8" stroke-dasharray="4 3"/>
+                        <path d="M17 40V21C17 18 25 18 25 21V40" fill="#c084fc" fill-opacity="0.5" stroke="#e879f9" stroke-width="2.5"/>
+                        <path d="M26 23C37 21 46 26 49 34" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
+                        <path d="M44 32L49 35L51 29" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>`
+            },
+            {
+                id: 'move',
+                name: 'Жылжыту (Move)',
+                hint: 'Нысанның орнын ауыстырады',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <line x1="32" y1="13" x2="32" y2="51" stroke="#fb7185" stroke-width="4" stroke-linecap="round"/>
+                        <line x1="13" y1="32" x2="51" y2="32" stroke="#fb7185" stroke-width="4" stroke-linecap="round"/>
+                        <polyline points="25,20 32,12 39,20" stroke="#fb7185" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="25,44 32,52 39,44" stroke="#fb7185" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="20,25 12,32 20,39" stroke="#fb7185" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="44,25 52,32 44,39" stroke="#fb7185" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="32" cy="32" r="4.5" fill="#ffffff"/>
+                    </svg>`
+            },
+            {
+                id: 'rotate',
+                name: 'Бұру (Rotate)',
+                hint: 'Ось бойынша айналдырады',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <path d="M48 25A17 17 0 0 0 18 21" stroke="#34d399" stroke-width="4" stroke-linecap="round"/>
+                        <polyline points="42,25 49,26 49,19" stroke="#34d399" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M16 39A17 17 0 0 0 46 43" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+                        <polyline points="22,39 15,38 15,45" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="32" cy="32" r="5" fill="#fbbf24"/>
+                    </svg>`
+            },
+            {
+                id: 'scale',
+                name: 'Масштабтау (Scale)',
+                hint: 'Өлшемін үлкейтіп/кішірейтеді',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <rect x="18" y="13" width="33" height="33" rx="3" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="4 3"/>
+                        <rect x="13" y="30" width="21" height="21" rx="2.5" fill="#f59e0b" fill-opacity="0.55" stroke="#fbbf24" stroke-width="2.8"/>
+                        <line x1="34" y1="30" x2="48" y2="16" stroke="#34d399" stroke-width="3.6" stroke-linecap="round"/>
+                        <polyline points="39,16 48,16 48,25" stroke="#34d399" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>`
+            },
+            {
+                id: 'orbit',
+                name: 'Орбита (Orbit)',
+                hint: '3D модельді жан-жағынан қарау',
+                svg: `
+                    <svg class="w-full h-full" viewBox="0 0 64 64" fill="none">
+                        <rect x="4" y="4" width="56" height="56" rx="14" fill="#1e293b"/>
+                        <ellipse cx="32" cy="32" rx="21" ry="9" transform="rotate(-32 32 32)" stroke="#f43f5e" stroke-width="3.4"/>
+                        <ellipse cx="32" cy="32" rx="21" ry="9" transform="rotate(32 32 32)" stroke="#22d3ee" stroke-width="3.4"/>
+                        <circle cx="32" cy="32" r="6" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>
+                        <circle cx="49" cy="21" r="3.4" fill="#f43f5e"/>
+                        <circle cx="49" cy="43" r="3.4" fill="#22d3ee"/>
+                    </svg>`
+            }
+        ];
+
+        // Ойынның ағымдағы күйі
+        const state = {
+            toolsOrder: [],
+            namesOrder: [],
+            matchedIds: new Set(),
+            selectedToolId: null,
+            selectedNameId: null,
+            showHints: false,
+            soundEnabled: true,
+            isCheckingLock: false,
+            feedbackTimer: null
+        };
+
+        // Pointer арқылы сүйреу күйі (тышқан + сенсорлы тақта + телефон)
+        const dragState = {
+            active: false,
+            hasMoved: false,
+            type: null,          // 'tool' немесе 'name'
+            id: null,
+            sourceEl: null,
+            ghostEl: null,
+            startX: 0,
+            startY: 0,
+            hoveredTargetEl: null
+        };
+
+        // DOM элементтері
+        const toolsGridEl = document.getElementById('toolsGrid');
+        const namesListEl = document.getElementById('namesList');
+        const matchedCounterEl = document.getElementById('matchedCounter');
+        const remainingBadgeEl = document.getElementById('remainingBadge');
+        const progressBarEl = document.getElementById('progressBar');
+        const statusBarEl = document.getElementById('statusBar');
+        const statusIconEl = document.getElementById('statusIcon');
+        const statusMainTextEl = document.getElementById('statusMainText');
+        const statusSubTextEl = document.getElementById('statusSubText');
+        const hintToggleBtn = document.getElementById('hintToggleBtn');
+        const hintToggleLabel = document.getElementById('hintToggleLabel');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+        const restartBtn = document.getElementById('restartBtn');
+        const victoryModal = document.getElementById('victoryModal');
+        const playAgainModalBtn = document.getElementById('playAgainModalBtn');
+        const closeVictoryModalBtn = document.getElementById('closeVictoryModalBtn');
+
+        // Tone.js дыбыстық синтезаторы
+        let synth = null;
+        function playSound(type) {
+            if (!state.soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.28 }
+                    }).toDestination();
+                    synth.volume.value = -11;
+                }
+                const now = Tone.now();
+                if (type === 'select') {
+                    synth.triggerAttackRelease('A4', '32n', now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.07);
+                    synth.triggerAttackRelease('G5', '8n', now + 0.14);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease('E3', '16n', now);
+                    synth.triggerAttackRelease('C3', '8n', now + 0.1);
+                } else if (type === 'victory') {
+                    ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => synth.triggerAttackRelease(n, '8n', now + i * 0.09));
+                }
+            } catch (err) {
+                console.warn('Дыбыс қатесі:', err);
+            }
+        }
+
+        /**
+         * Массивті кездейсоқ араластыру (Фишер-Йейтс)
+         */
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        /**
+         * Жоғарғы күй жолағына лезде кері байланыс шығару
+         * mode: 'neutral' | 'correct' | 'wrong'
+         */
+        function setStatusBanner(mode, mainText, subText = '') {
+            clearTimeout(state.feedbackTimer);
+
+            statusBarEl.classList.remove(
+                'feedback-pop',
+                'bg-white/85', 'border-slate-200', 'text-slate-700',
+                'bg-emerald-50', 'border-emerald-500', 'text-emerald-900',
+                'bg-rose-50', 'border-rose-500', 'text-rose-900'
+            );
+            void statusBarEl.offsetWidth; // Анимацияны қайта қосу
+
+            if (mode === 'correct') {
+                statusBarEl.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900', 'feedback-pop');
+                statusIconEl.className = 'w-7 h-7 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0';
+                statusIconEl.innerHTML = `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>`;
+            } else if (mode === 'wrong') {
+                statusBarEl.classList.add('bg-rose-50', 'border-rose-500', 'text-rose-900', 'feedback-pop');
+                statusIconEl.className = 'w-7 h-7 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0';
+                statusIconEl.innerHTML = `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`;
+            } else {
+                statusBarEl.classList.add('bg-white/85', 'border-slate-200', 'text-slate-700');
+                statusIconEl.className = 'w-7 h-7 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0';
+                statusIconEl.innerHTML = `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672L13.684 16.6m0 0l-2.51 2.225.569-9.47 5.227 7.917-3.286-.672z" /></svg>`;
+            }
+
+            statusMainTextEl.textContent = mainText;
+            statusSubTextEl.textContent = subText;
+
+            if (mode !== 'neutral') {
+                state.feedbackTimer = setTimeout(() => {
+                    if (state.matchedIds.size < TOOLS_DATA.length) {
+                        setStatusBanner(
+                            'neutral',
+                            'Келесі жұпты тап! Белгіше мен атауды сүйреп қос немесе басып таңда.',
+                            `Қалды: ${TOOLS_DATA.length - state.matchedIds.size} құрал`
+                        );
+                    }
+                }, mode === 'correct' ? 2500 : 1900);
+            }
+        }
+
+        /**
+         * Прогресті жаңарту
+         */
+        function updateProgressUI() {
+            const count = state.matchedIds.size;
+            const total = TOOLS_DATA.length;
+            matchedCounterEl.textContent = count;
+            remainingBadgeEl.textContent = `Қалды: ${total - count}`;
+            progressBarEl.style.width = `${(count / total) * 100}%`;
+        }
+
+        /**
+         * Сол жақтағы 10 құрал белгішесін салу (2×5 тор — толық 1 экранға сыяды)
+         */
+        function renderToolsGrid() {
+            toolsGridEl.innerHTML = '';
+
+            state.toolsOrder.forEach((tool, idx) => {
+                const isMatched = state.matchedIds.has(tool.id);
+                const isSelected = state.selectedToolId === tool.id;
+
+                const card = document.createElement('div');
+                card.dataset.cardType = 'tool';
+                card.dataset.id = tool.id;
+                card.setAttribute('role', 'button');
+                card.setAttribute('tabindex', isMatched ? '-1' : '0');
+
+                card.className = `la-card relative rounded-xl border-2 px-2 sm:px-3 py-1.5 flex items-center gap-2 sm:gap-3 min-h-0 overflow-hidden ${
+                    isMatched
+                        ? 'is-matched cursor-default'
+                        : 'bg-white border-slate-200 hover:border-blue-400 cursor-grab active:cursor-grabbing shadow-sm'
+                } ${isSelected ? 'is-selected' : ''}`;
+
+                card.innerHTML = `
+                    <!-- LearningApps үлгісіндегі оң жақ түйреуіш нүктесі -->
+                    <span class="hidden sm:block absolute right-1.5 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full ${
+                        isMatched ? 'bg-emerald-500' : isSelected ? 'bg-blue-500' : 'bg-slate-300'
+                    }"></span>
+
+                    <!-- SVG белгіше -->
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 shrink-0 rounded-xl overflow-hidden shadow-sm">
+                        ${tool.svg}
+                    </div>
+
+                    <!-- Оң бөлік: Нөмір, көмек және сәйкестендірілген атау -->
+                    <div class="flex-1 min-w-0 pr-1 sm:pr-2 flex flex-col justify-center gap-0.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] sm:text-[11px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                                isMatched
+                                    ? 'bg-emerald-500 text-white'
+                                    : 'bg-slate-100 text-slate-600'
+                            }">
+                                №${idx + 1}
+                            </span>
+                            ${isMatched ? `
+                                <span class="text-[10px] sm:text-xs font-extrabold text-emerald-700 flex items-center gap-0.5">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                    </svg>
+                                    Дұрыс!
+                                </span>
+                            ` : ''}
+                        </div>
+
+                        ${isMatched ? `
+                            <p class="text-[11px] sm:text-xs md:text-sm font-extrabold text-emerald-950 leading-tight line-clamp-2">
+                                ${tool.name}
+                            </p>
+                            <p class="hidden lg:block text-[10px] text-emerald-800/80 truncate">
+                                ${tool.hint}
+                            </p>
+                        ` : `
+                            <p class="text-[11px] sm:text-xs font-semibold leading-tight ${
+                                isSelected ? 'text-blue-700' : 'text-slate-400'
+                            }">
+                                ${isSelected ? 'Атауын таңда...' : 'Атауын сүйреп қос'}
+                            </p>
+                            ${state.showHints ? `
+                                <p class="text-[10px] sm:text-[11px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded leading-tight line-clamp-1">
+                                    ${tool.hint}
+                                </p>
+                            ` : ''}
+                        `}
+                    </div>
+                `;
+
+                if (!isMatched) {
+                    card.addEventListener('pointerdown', (e) => onCardPointerDown(e, 'tool', tool.id, card));
+                    card.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleCardClick('tool', tool.id);
+                        }
+                    });
+                }
+
+                toolsGridEl.appendChild(card);
+            });
+        }
+
+        /**
+         * Оң жақтағы 10 құрал атауын салу (1×10 тізім — толық 1 экранға сыяды)
+         */
+        function renderNamesList() {
+            namesListEl.innerHTML = '';
+
+            state.namesOrder.forEach((tool) => {
+                const isMatched = state.matchedIds.has(tool.id);
+                const isSelected = state.selectedNameId === tool.id;
+
+                const card = document.createElement('div');
+                card.dataset.cardType = 'name';
+                card.dataset.id = tool.id;
+                card.setAttribute('role', 'button');
+                card.setAttribute('tabindex', isMatched ? '-1' : '0');
+
+                card.className = `la-card relative rounded-xl border-2 px-2.5 sm:px-3 py-1 flex items-center justify-between gap-2 min-h-0 ${
+                    isMatched
+                        ? 'is-matched opacity-60 cursor-default'
+                        : 'bg-white border-slate-200 hover:border-indigo-400 cursor-grab active:cursor-grabbing shadow-sm'
+                } ${isSelected ? 'is-selected' : ''}`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <!-- LearningApps сол жақ түйреуіш нүктесі -->
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0 ${
+                            isMatched ? 'bg-emerald-500' : isSelected ? 'bg-blue-600' : 'bg-indigo-400'
+                        }"></span>
+                        <span class="text-[11px] sm:text-xs md:text-sm font-bold leading-tight truncate ${
+                            isMatched ? 'text-emerald-900 line-through decoration-emerald-500/70' : 'text-slate-800'
+                        }">
+                            ${tool.name}
+                        </span>
+                    </div>
+
+                    ${isMatched ? `
+                        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                    ` : `
+                        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
+                        </svg>
+                    `}
+                `;
+
+                if (!isMatched) {
+                    card.addEventListener('pointerdown', (e) => onCardPointerDown(e, 'name', tool.id, card));
+                    card.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleCardClick('name', tool.id);
+                        }
+                    });
+                }
+
+                namesListEl.appendChild(card);
+            });
+        }
+
+        /* ================================================================
+           LearningApps үлгісіндегі Pointer Drag-and-Drop + Click жүйесі
+           (Тышқанмен де, интерактивті тақтада да, телефонда да мінсіз істейді)
+           ================================================================ */
+        function onCardPointerDown(e, type, id, cardEl) {
+            if (state.isCheckingLock || state.matchedIds.has(id)) return;
+            if (e.button !== undefined && e.button !== 0) return; // Тек сол жақ батырма немесе түрту
+
+            dragState.active = true;
+            dragState.hasMoved = false;
+            dragState.type = type;
+            dragState.id = id;
+            dragState.sourceEl = cardEl;
+            dragState.startX = e.clientX;
+            dragState.startY = e.clientY;
+            dragState.hoveredTargetEl = null;
+
+            window.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('pointerup', onPointerUp);
+            window.addEventListener('pointercancel', onPointerUp);
+        }
+
+        function onPointerMove(e) {
+            if (!dragState.active) return;
+
+            const dx = e.clientX - dragState.startX;
+            const dy = e.clientY - dragState.startY;
+
+            // 6px-тен артық жылжыса — сүйреу режимі басталады
+            if (!dragState.hasMoved && Math.hypot(dx, dy) > 6) {
+                dragState.hasMoved = true;
+                createDragGhost(dragState.sourceEl, e.clientX, e.clientY);
+                dragState.sourceEl.classList.add('is-dragging-source');
+            }
+
+            if (dragState.hasMoved && dragState.ghostEl) {
+                dragState.ghostEl.style.left = `${e.clientX}px`;
+                dragState.ghostEl.style.top = `${e.clientY}px`;
+
+                // Қарама-қарсы бағандағы нысананы анықтау
+                const targetType = dragState.type === 'name' ? 'tool' : 'name';
+                const elementsUnder = document.elementsFromPoint(e.clientX, e.clientY);
+                let foundTarget = null;
+
+                for (const el of elementsUnder) {
+                    const candidate = el.closest(`[data-card-type="${targetType}"]`);
+                    if (candidate && !state.matchedIds.has(candidate.dataset.id)) {
+                        foundTarget = candidate;
+                        break;
+                    }
+                }
+
+                if (dragState.hoveredTargetEl && dragState.hoveredTargetEl !== foundTarget) {
+                    dragState.hoveredTargetEl.classList.remove('drop-target-active');
+                }
+                dragState.hoveredTargetEl = foundTarget;
+                if (foundTarget) {
+                    foundTarget.classList.add('drop-target-active');
+                }
+            }
+        }
+
+        function onPointerUp() {
+            if (!dragState.active) return;
+
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
+
+            const wasDrag = dragState.hasMoved;
+            const draggedType = dragState.type;
+            const draggedId = dragState.id;
+            const dropTarget = dragState.hoveredTargetEl;
+
+            // Сүйреу элементтерін тазалау
+            if (dragState.sourceEl) dragState.sourceEl.classList.remove('is-dragging-source');
+            if (dropTarget) dropTarget.classList.remove('drop-target-active');
+            if (dragState.ghostEl) {
+                dragState.ghostEl.remove();
+                dragState.ghostEl = null;
+            }
+
+            dragState.active = false;
+            dragState.hasMoved = false;
+            dragState.hoveredTargetEl = null;
+
+            if (wasDrag) {
+                // Сүйреп апарып тастаған сәтте бірден тексеру
+                if (dropTarget) {
+                    const targetId = dropTarget.dataset.id;
+                    if (draggedType === 'name') {
+                        verifyMatch(targetId, draggedId);
+                    } else {
+                        verifyMatch(draggedId, targetId);
+                    }
+                }
+            } else {
+                // Жай басу / түрту арқылы таңдау
+                handleCardClick(draggedType, draggedId);
+            }
+        }
+
+        /**
+         * Сүйреу кезіндегі қалқымалы көшірме карточканы жасау
+         */
+        function createDragGhost(sourceEl, x, y) {
+            const rect = sourceEl.getBoundingClientRect();
+            const ghost = sourceEl.cloneNode(true);
+            ghost.classList.remove('is-dragging-source', 'is-selected');
+            ghost.classList.add('drag-ghost');
+            ghost.style.width = `${rect.width}px`;
+            ghost.style.height = `${rect.height}px`;
+            ghost.style.left = `${x}px`;
+            ghost.style.top = `${y}px`;
+            document.body.appendChild(ghost);
+            dragState.ghostEl = ghost;
+        }
+
+        /**
+         * Басып сәйкестендіру логикасы
+         */
+        function handleCardClick(type, id) {
+            if (state.isCheckingLock || state.matchedIds.has(id)) return;
+
+            if (type === 'tool') {
+                if (state.selectedNameId) {
+                    verifyMatch(id, state.selectedNameId);
+                    return;
+                }
+                state.selectedToolId = (state.selectedToolId === id) ? null : id;
+                playSound('select');
+                if (state.selectedToolId) {
+                    setStatusBanner('neutral', 'Енді оң жақтан осы құралдың дұрыс атауын таңда!', 'Басуға немесе сүйреуге болады');
+                }
+                renderToolsGrid();
+            } else {
+                if (state.selectedToolId) {
+                    verifyMatch(state.selectedToolId, id);
+                    return;
+                }
+                state.selectedNameId = (state.selectedNameId === id) ? null : id;
+                playSound('select');
+                if (state.selectedNameId) {
+                    setStatusBanner('neutral', 'Енді сол жақтан осы атауға сәйкес белгішені таңда!', 'Басуға немесе сүйреуге болады');
+                }
+                renderNamesList();
+            }
+        }
+
+        /**
+         * Лезде тексеру: "Дұрыс, жарайсың!" немесе "Тырысып көр!"
+         */
+        function verifyMatch(toolId, nameId) {
+            try {
+                if (state.isCheckingLock || state.matchedIds.has(toolId) || state.matchedIds.has(nameId)) {
+                    return;
+                }
+
+                const tool = TOOLS_DATA.find(t => t.id === toolId);
+
+                if (toolId === nameId) {
+                    // ДҰРЫС!
+                    state.matchedIds.add(toolId);
+                    state.selectedToolId = null;
+                    state.selectedNameId = null;
+
+                    playSound('correct');
+                    setStatusBanner(
+                        'correct',
+                        `Дұрыс, жарайсың! 🎉  ${tool.name}`,
+                        tool.hint
+                    );
+
+                    renderToolsGrid();
+                    renderNamesList();
+                    updateProgressUI();
+
+                    // Дұрыс қосылған карточкаға серпілу анимациясы
+                    const matchedEl = toolsGridEl.querySelector(`[data-id="${toolId}"]`);
+                    if (matchedEl) matchedEl.classList.add('pop-snap');
+
+                    // Барлық 10 жұп табылды ма?
+                    if (state.matchedIds.size === TOOLS_DATA.length) {
+                        setTimeout(() => {
+                            playSound('victory');
+                            launchConfetti();
+                            victoryModal.classList.remove('hidden');
+                            victoryModal.classList.add('flex');
+                        }, 550);
+                    }
+                } else {
+                    // ҚАТЕ — ТЫРЫСЫП КӨР!
+                    state.isCheckingLock = true;
+                    playSound('wrong');
+                    setStatusBanner(
+                        'wrong',
+                        'Тырысып көр! 💪  Бұл атау басқа құралға сәйкес келеді.',
+                        'Тағы байқап көр'
+                    );
+
+                    const toolEl = toolsGridEl.querySelector(`[data-id="${toolId}"]`);
+                    const nameEl = namesListEl.querySelector(`[data-id="${nameId}"]`);
+
+                    if (toolEl) toolEl.classList.add('is-wrong');
+                    if (nameEl) nameEl.classList.add('is-wrong');
+
+                    setTimeout(() => {
+                        if (toolEl) toolEl.classList.remove('is-wrong');
+                        if (nameEl) nameEl.classList.remove('is-wrong');
+                        state.selectedToolId = null;
+                        state.selectedNameId = null;
+                        state.isCheckingLock = false;
+                        renderToolsGrid();
+                        renderNamesList();
+                    }, 480);
+                }
+            } catch (error) {
+                console.error('Тексеру қатесі:', error);
+                state.isCheckingLock = false;
+            }
+        }
+
+        /**
+         * Ойынды бастау / қайта араластыру
+         */
+        function initGame() {
+            state.matchedIds.clear();
+            state.selectedToolId = null;
+            state.selectedNameId = null;
+            state.isCheckingLock = false;
+
+            state.toolsOrder = shuffleArray(TOOLS_DATA);
+            state.namesOrder = shuffleArray(TOOLS_DATA);
+
+            victoryModal.classList.add('hidden');
+            victoryModal.classList.remove('flex');
+
+            setStatusBanner(
+                'neutral',
+                'Сәйкес жұпты тап! Құрал белгішесі мен оның атауын біріктір.',
+                'Сүйреуге де, басуға да болады'
+            );
+
+            renderToolsGrid();
+            renderNamesList();
+            updateProgressUI();
+        }
+
+        /* ================================================================
+           Жеңіс конфетти анимациясы
+           ================================================================ */
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const ctx = confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function resizeConfettiCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+
+        function launchConfetti() {
+            resizeConfettiCanvas();
+            const colors = ['#2563eb', '#10b981', '#f59e0b', '#6366f1', '#ec4899', '#06b6d4'];
+            confettiParticles = [];
+            for (let i = 0; i < 110; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: -20 - Math.random() * 180,
+                    size: 6 + Math.random() * 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: 2.5 + Math.random() * 4,
+                    speedX: (Math.random() - 0.5) * 3.5,
+                    rotation: Math.random() * 360,
+                    rotSpeed: (Math.random() - 0.5) * 8,
+                    opacity: 1
+                });
+            }
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            let active = 0;
+            confettiParticles.forEach((p) => {
+                p.y += p.speedY;
+                p.x += p.speedX;
+                p.rotation += p.rotSpeed;
+                if (p.y > confettiCanvas.height * 0.78) p.opacity = Math.max(0, p.opacity - 0.025);
+                if (p.opacity > 0 && p.y < confettiCanvas.height + 30) {
+                    active++;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rotation * Math.PI) / 180);
+                    ctx.globalAlpha = p.opacity;
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+                    ctx.restore();
+                }
+            });
+            if (active > 0) {
+                confettiAnimId = requestAnimationFrame(animateConfetti);
+            } else {
+                ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+
+        // Батырма оқиғалары
+        hintToggleBtn.addEventListener('click', () => {
+            state.showHints = !state.showHints;
+            hintToggleBtn.classList.toggle('bg-amber-200', state.showHints);
+            hintToggleBtn.classList.toggle('border-amber-400', state.showHints);
+            hintToggleLabel.textContent = state.showHints ? 'Көмек: Қосулы' : 'Көмек';
+            renderToolsGrid();
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            soundOnIcon.classList.toggle('hidden', !state.soundEnabled);
+            soundOffIcon.classList.toggle('hidden', state.soundEnabled);
+        });
+
+        restartBtn.addEventListener('click', () => {
+            playSound('select');
+            initGame();
+        });
+
+        playAgainModalBtn.addEventListener('click', () => {
+            playSound('select');
+            initGame();
+        });
+
+        closeVictoryModalBtn.addEventListener('click', () => {
+            victoryModal.classList.add('hidden');
+            victoryModal.classList.remove('flex');
+        });
+
+        window.addEventListener('resize', resizeConfettiCanvas);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            resizeConfettiCanvas();
+            initGame();
+        });
+    </script>
+</body>
+</html>
